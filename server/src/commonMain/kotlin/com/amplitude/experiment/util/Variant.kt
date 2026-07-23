@@ -11,8 +11,9 @@ import com.amplitude.experiment.evaluation.EvaluationVariant
 internal fun EvaluationVariant.toVariant(): Variant =
     Variant(
         value = value?.toString(),
-        key = key,
         payload = payload?.toJsonElement(),
+        expKey = metadata?.get("experimentKey")?.toString(),
+        key = key,
         metadata = metadata?.mapValues { it.value.toJsonElement() },
     )
 

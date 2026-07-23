@@ -7,7 +7,7 @@ import kotlinx.coroutines.withContext
 /**
  * Android storage implementation using SharedPreferences.
  */
-public class AndroidStorage(
+internal class AndroidStorage(
     context: Context,
     private val name: String = "com.amplitude.experiment",
 ) : Storage {

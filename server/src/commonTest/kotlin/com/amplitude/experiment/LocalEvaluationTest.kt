@@ -12,6 +12,7 @@ import com.amplitude.experiment.evaluation.EvaluationSegment
 import com.amplitude.experiment.evaluation.EvaluationVariant
 import com.amplitude.experiment.evaluation.topologicalSort
 import com.amplitude.experiment.util.toEvaluationContext
+import com.amplitude.experiment.util.toVariant
 import com.amplitude.experiment.util.toVariants
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
@@ -121,5 +122,93 @@ class LocalEvaluationTest {
         val result = evaluate(ExperimentUser(userId = "u1"), flag)
         assertEquals(null, result["unknown"])
         assertEquals("on", result["known"]?.value)
+    }
+
+    @Test
+    fun testNumericOperatorTargeting() {
+        // age > 18 -> "on"
+        val flag =
+            EvaluationFlag(
+                key = "age-flag",
+                variants = onOffVariants,
+                segments =
+                    listOf(
+                        EvaluationSegment(
+                            conditions =
+                                listOf(
+                                    listOf(
+                                        EvaluationCondition(
+                                            selector = listOf("context", "user", "user_properties", "age"),
+                                            op = EvaluationOperator.GREATER_THAN,
+                                            values = setOf("18"),
+                                        ),
+                                    ),
+                                ),
+                            variant = "on",
+                        ),
+                        EvaluationSegment(variant = "off"),
+                    ),
+            )
+        val adult = ExperimentUser(userId = "a", userProperties = mapOf("age" to JsonPrimitive(21)))
+        val minor = ExperimentUser(userId = "m", userProperties = mapOf("age" to JsonPrimitive(15)))
+        assertEquals("on", evaluate(adult, flag)["age-flag"]?.value)
+        assertEquals("off", evaluate(minor, flag)["age-flag"]?.value)
+    }
+
+    @Test
+    fun testGroupPropertyTargeting() {
+        // group org's tier == "gold" -> "on"
+        val flag =
+            EvaluationFlag(
+                key = "group-flag",
+                variants = onOffVariants,
+                segments =
+                    listOf(
+                        EvaluationSegment(
+                            conditions =
+                                listOf(
+                                    listOf(
+                                        EvaluationCondition(
+                                            selector = listOf("context", "groups", "org", "group_properties", "tier"),
+                                            op = EvaluationOperator.IS,
+                                            values = setOf("gold"),
+                                        ),
+                                    ),
+                                ),
+                            variant = "on",
+                        ),
+                        EvaluationSegment(variant = "off"),
+                    ),
+            )
+        val gold =
+            ExperimentUser(
+                userId = "u",
+                groups = mapOf("org" to setOf("acme")),
+                groupProperties = mapOf("org" to mapOf("acme" to mapOf("tier" to JsonPrimitive("gold")))),
+            )
+        val silver =
+            ExperimentUser(
+                userId = "u",
+                groups = mapOf("org" to setOf("acme")),
+                groupProperties = mapOf("org" to mapOf("acme" to mapOf("tier" to JsonPrimitive("silver")))),
+            )
+        assertEquals("on", evaluate(gold, flag)["group-flag"]?.value)
+        assertEquals("off", evaluate(silver, flag)["group-flag"]?.value)
+    }
+
+    @Test
+    fun testPayloadMetadataAndExpKeyConversion() {
+        val variant =
+            EvaluationVariant(
+                key = "treatment",
+                value = "treatment",
+                payload = "some-payload",
+                metadata = mapOf("experimentKey" to "exp-123", "custom" to "x"),
+            ).toVariant()
+        assertEquals("treatment", variant.value)
+        assertEquals("treatment", variant.key)
+        assertEquals(JsonPrimitive("some-payload"), variant.payload)
+        assertEquals("exp-123", variant.expKey)
+        assertEquals(JsonPrimitive("x"), variant.metadata?.get("custom"))
     }
 }

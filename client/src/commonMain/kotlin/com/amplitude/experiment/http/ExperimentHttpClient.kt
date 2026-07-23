@@ -20,7 +20,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * HTTP client for fetching variants from the Experiment API.
  */
 @OptIn(ExperimentalEncodingApi::class)
-public class ExperimentHttpClient(
+internal class ExperimentHttpClient(
     private val apiKey: String,
     private val config: ExperimentConfig,
 ) {
@@ -28,6 +28,8 @@ public class ExperimentHttpClient(
         Json {
             ignoreUnknownKeys = true
             isLenient = true
+            coerceInputValues = true
+            explicitNulls = false
         }
 
     private val client =
@@ -46,7 +48,7 @@ public class ExperimentHttpClient(
      * @param flagKeys Optional set of flag keys to fetch (if empty, fetches all)
      * @return Map of flag key to variant
      */
-    public suspend fun fetchVariants(
+    internal suspend fun fetchVariants(
         user: ExperimentUser,
         flagKeys: Set<String> = emptySet(),
     ): Map<String, Variant> {
@@ -54,7 +56,7 @@ public class ExperimentHttpClient(
         val encodedUser = Base64.encode(userJson.encodeToByteArray())
 
         val response =
-            client.get("${config.serverUrl}/sdk/v2/vardata") {
+            client.get("${config.serverUrl.trimEnd('/')}/sdk/v2/vardata") {
                 parameter("v", "0")
                 header("Authorization", "Api-Key $apiKey")
                 header("X-Amp-Exp-User", encodedUser)
@@ -64,6 +66,10 @@ public class ExperimentHttpClient(
                     val encodedFlagKeys = Base64.encode(flagKeysJson.encodeToByteArray())
                     header("X-Amp-Exp-Flag-Keys", encodedFlagKeys)
                 }
+
+                config.customRequestHeaders?.invoke()?.forEach { (name, value) ->
+                    header(name, value)
+                }
             }
 
         return response.body()
@@ -72,7 +78,7 @@ public class ExperimentHttpClient(
     /**
      * Close the HTTP client and release resources.
      */
-    public fun close() {
+    internal fun close() {
         client.close()
     }
 }

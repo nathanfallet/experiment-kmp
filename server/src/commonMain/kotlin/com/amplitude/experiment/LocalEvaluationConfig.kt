@@ -19,6 +19,14 @@ public data class LocalEvaluationConfig(
      */
     val debug: Boolean = false,
     /**
+     * The minimum level of logs to emit.
+     */
+    val logLevel: LogLevel = LogLevel.ERROR,
+    /**
+     * Provider used to emit log messages.
+     */
+    val loggerProvider: LoggerProvider = DefaultLoggerProvider(),
+    /**
      * The server zone to use for API requests.
      */
     val serverZone: ServerZone = ServerZone.US,
@@ -54,6 +62,8 @@ public data class LocalEvaluationConfig(
      */
     public class Builder internal constructor(config: LocalEvaluationConfig? = null) {
         private var debug: Boolean = config?.debug ?: false
+        private var logLevel: LogLevel = config?.logLevel ?: LogLevel.ERROR
+        private var loggerProvider: LoggerProvider = config?.loggerProvider ?: DefaultLoggerProvider()
         private var serverZone: ServerZone = config?.serverZone ?: ServerZone.US
         private var serverUrl: String? = config?.serverUrl
         private var flagConfigPollerTimeoutMillis: Long = config?.flagConfigPollerTimeoutMillis ?: 10000
@@ -62,6 +72,10 @@ public data class LocalEvaluationConfig(
         private var cohortSyncMaxConcurrency: Int = config?.cohortSyncMaxConcurrency ?: 5
 
         public fun debug(debug: Boolean): Builder = apply { this.debug = debug }
+
+        public fun logLevel(logLevel: LogLevel): Builder = apply { this.logLevel = logLevel }
+
+        public fun loggerProvider(loggerProvider: LoggerProvider): Builder = apply { this.loggerProvider = loggerProvider }
 
         public fun serverZone(serverZone: ServerZone): Builder = apply { this.serverZone = serverZone }
 
@@ -87,6 +101,8 @@ public data class LocalEvaluationConfig(
         public fun build(): LocalEvaluationConfig =
             LocalEvaluationConfig(
                 debug = debug,
+                logLevel = logLevel,
+                loggerProvider = loggerProvider,
                 serverZone = serverZone,
                 serverUrl = serverUrl ?: getDefaultServerUrl(serverZone),
                 flagConfigPollerTimeoutMillis = flagConfigPollerTimeoutMillis,

@@ -5,7 +5,7 @@ import platform.Foundation.NSUserDefaults
 /**
  * iOS storage implementation backed by [NSUserDefaults].
  */
-public class IosStorage(
+internal class IosStorage(
     private val suiteName: String = "com.amplitude.experiment",
 ) : Storage {
     private val defaults: NSUserDefaults =

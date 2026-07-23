@@ -1,43 +1,20 @@
 package com.amplitude.experiment
 
-import com.amplitude.experiment.ServerZone
-import com.amplitude.experiment.Variant
-
 /**
- * Configuration for the Experiment client.
- *
- * @property debug Enable debug logging
- * @property fallbackVariant Default variant to return if no variant is found
- * @property initialVariants Initial variants to use before fetching from the server
- * @property source Source of variants (LOCAL_STORAGE or INITIAL_VARIANTS)
- * @property serverZone Amplitude server zone for data residency
- * @property serverUrl Custom server URL (overrides serverZone)
- * @property flagsServerUrl Custom flags server URL for fetching flag configurations
- * @property fetchTimeoutMillis Timeout for fetch requests in milliseconds
- * @property retryFetchOnFailure Retry failed fetch requests
- * @property automaticExposureTracking Automatically track exposures when variants are accessed
- * @property fetchOnStart Fetch variants when start() is called
- * @property pollOnStart Start polling for flag configuration updates when start() is called
- * @property flagConfigPollingIntervalMillis Interval for polling flag configurations in milliseconds
- * @property automaticFetchOnAmplitudeIdentityChange Automatically fetch variants when Amplitude identity changes
- * @property userProvider Provider for getting the current user
- * @property exposureTrackingProvider Provider for tracking exposures
- * @property instanceName Instance name for managing multiple clients
- * @property initialFlags Initial flag configurations (JSON string)
- * @property androidContext Android context (required on Android platform)
+ * Configuration for the Experiment client. Mirrors the Android SDK's
+ * `ExperimentConfig`.
  */
 public data class ExperimentConfig(
     val debug: Boolean = false,
-    val fallbackVariant: Variant? = null,
+    val logLevel: LogLevel = LogLevel.ERROR,
+    val loggerProvider: LoggerProvider = DefaultLoggerProvider(),
+    val fallbackVariant: Variant = Variant(),
     val initialVariants: Map<String, Variant> = emptyMap(),
+    val initialFlags: String? = null,
     val source: Source = Source.LOCAL_STORAGE,
     val serverZone: ServerZone = ServerZone.US,
-    val serverUrl: String =
-        when (serverZone) {
-            ServerZone.US -> "https://api.lab.amplitude.com"
-            ServerZone.EU -> "https://api.lab.eu.amplitude.com"
-        },
-    val flagsServerUrl: String? = null,
+    val serverUrl: String = defaultServerUrl(serverZone),
+    val flagsServerUrl: String = defaultFlagsServerUrl(serverZone),
     val fetchTimeoutMillis: Long = 10_000,
     val retryFetchOnFailure: Boolean = true,
     val automaticExposureTracking: Boolean = true,
@@ -47,8 +24,8 @@ public data class ExperimentConfig(
     val automaticFetchOnAmplitudeIdentityChange: Boolean = false,
     val userProvider: ExperimentUserProvider? = null,
     val exposureTrackingProvider: ExposureTrackingProvider? = null,
-    val instanceName: String? = null,
-    val initialFlags: String? = null,
+    val instanceName: String = DEFAULT_INSTANCE_NAME,
+    val customRequestHeaders: (() -> Map<String, String>)? = null,
     val androidContext: Any? = null,
 ) {
     /**
@@ -61,8 +38,11 @@ public data class ExperimentConfig(
      */
     public class Builder {
         private var debug: Boolean = false
-        private var fallbackVariant: Variant? = null
+        private var logLevel: LogLevel = LogLevel.ERROR
+        private var loggerProvider: LoggerProvider = DefaultLoggerProvider()
+        private var fallbackVariant: Variant = Variant()
         private var initialVariants: Map<String, Variant> = emptyMap()
+        private var initialFlags: String? = null
         private var source: Source = Source.LOCAL_STORAGE
         private var serverZone: ServerZone = ServerZone.US
         private var serverUrl: String? = null
@@ -76,16 +56,19 @@ public data class ExperimentConfig(
         private var automaticFetchOnAmplitudeIdentityChange: Boolean = false
         private var userProvider: ExperimentUserProvider? = null
         private var exposureTrackingProvider: ExposureTrackingProvider? = null
-        private var instanceName: String? = null
-        private var initialFlags: String? = null
+        private var instanceName: String = DEFAULT_INSTANCE_NAME
+        private var customRequestHeaders: (() -> Map<String, String>)? = null
         private var androidContext: Any? = null
 
         internal constructor()
 
         internal constructor(config: ExperimentConfig) {
             this.debug = config.debug
+            this.logLevel = config.logLevel
+            this.loggerProvider = config.loggerProvider
             this.fallbackVariant = config.fallbackVariant
             this.initialVariants = config.initialVariants
+            this.initialFlags = config.initialFlags
             this.source = config.source
             this.serverZone = config.serverZone
             this.serverUrl = config.serverUrl
@@ -100,18 +83,22 @@ public data class ExperimentConfig(
             this.userProvider = config.userProvider
             this.exposureTrackingProvider = config.exposureTrackingProvider
             this.instanceName = config.instanceName
-            this.initialFlags = config.initialFlags
+            this.customRequestHeaders = config.customRequestHeaders
             this.androidContext = config.androidContext
         }
 
         public fun debug(debug: Boolean): Builder = apply { this.debug = debug }
 
-        public fun fallbackVariant(fallbackVariant: Variant?): Builder = apply { this.fallbackVariant = fallbackVariant }
+        public fun logLevel(logLevel: LogLevel): Builder = apply { this.logLevel = logLevel }
+
+        public fun loggerProvider(loggerProvider: LoggerProvider): Builder = apply { this.loggerProvider = loggerProvider }
+
+        public fun fallbackVariant(fallbackVariant: Variant): Builder = apply { this.fallbackVariant = fallbackVariant }
 
         public fun initialVariants(initialVariants: Map<String, Variant>): Builder =
-            apply {
-                this.initialVariants = initialVariants
-            }
+            apply { this.initialVariants = initialVariants }
+
+        public fun initialFlags(initialFlags: String?): Builder = apply { this.initialFlags = initialFlags }
 
         public fun source(source: Source): Builder = apply { this.source = source }
 
@@ -121,66 +108,48 @@ public data class ExperimentConfig(
 
         public fun flagsServerUrl(flagsServerUrl: String): Builder = apply { this.flagsServerUrl = flagsServerUrl }
 
-        public fun fetchTimeoutMillis(fetchTimeoutMillis: Long): Builder =
-            apply {
-                this.fetchTimeoutMillis = fetchTimeoutMillis
-            }
+        public fun fetchTimeoutMillis(fetchTimeoutMillis: Long): Builder = apply { this.fetchTimeoutMillis = fetchTimeoutMillis }
 
         public fun retryFetchOnFailure(retryFetchOnFailure: Boolean): Builder =
-            apply {
-                this.retryFetchOnFailure = retryFetchOnFailure
-            }
+            apply { this.retryFetchOnFailure = retryFetchOnFailure }
 
         public fun automaticExposureTracking(automaticExposureTracking: Boolean): Builder =
-            apply {
-                this.automaticExposureTracking = automaticExposureTracking
-            }
+            apply { this.automaticExposureTracking = automaticExposureTracking }
 
         public fun fetchOnStart(fetchOnStart: Boolean): Builder = apply { this.fetchOnStart = fetchOnStart }
 
         public fun pollOnStart(pollOnStart: Boolean): Builder = apply { this.pollOnStart = pollOnStart }
 
         public fun flagConfigPollingIntervalMillis(flagConfigPollingIntervalMillis: Long): Builder =
-            apply {
-                this.flagConfigPollingIntervalMillis = flagConfigPollingIntervalMillis
-            }
+            apply { this.flagConfigPollingIntervalMillis = flagConfigPollingIntervalMillis }
 
         public fun automaticFetchOnAmplitudeIdentityChange(automaticFetchOnAmplitudeIdentityChange: Boolean): Builder =
-            apply {
-                this.automaticFetchOnAmplitudeIdentityChange = automaticFetchOnAmplitudeIdentityChange
-            }
+            apply { this.automaticFetchOnAmplitudeIdentityChange = automaticFetchOnAmplitudeIdentityChange }
 
-        public fun userProvider(userProvider: ExperimentUserProvider?): Builder =
-            apply {
-                this.userProvider = userProvider
-            }
+        public fun userProvider(userProvider: ExperimentUserProvider?): Builder = apply { this.userProvider = userProvider }
 
         public fun exposureTrackingProvider(exposureTrackingProvider: ExposureTrackingProvider?): Builder =
-            apply {
-                this.exposureTrackingProvider = exposureTrackingProvider
-            }
+            apply { this.exposureTrackingProvider = exposureTrackingProvider }
 
-        public fun instanceName(instanceName: String?): Builder = apply { this.instanceName = instanceName }
+        public fun instanceName(instanceName: String): Builder = apply { this.instanceName = instanceName }
 
-        public fun initialFlags(initialFlags: String?): Builder = apply { this.initialFlags = initialFlags }
+        public fun customRequestHeaders(customRequestHeaders: (() -> Map<String, String>)?): Builder =
+            apply { this.customRequestHeaders = customRequestHeaders }
 
         public fun androidContext(androidContext: Any?): Builder = apply { this.androidContext = androidContext }
 
-        public fun build(): ExperimentConfig {
-            val finalServerUrl =
-                serverUrl ?: when (serverZone) {
-                    ServerZone.US -> "https://api.lab.amplitude.com"
-                    ServerZone.EU -> "https://api.lab.eu.amplitude.com"
-                }
-
-            return ExperimentConfig(
+        public fun build(): ExperimentConfig =
+            ExperimentConfig(
                 debug = debug,
+                logLevel = logLevel,
+                loggerProvider = loggerProvider,
                 fallbackVariant = fallbackVariant,
                 initialVariants = initialVariants,
+                initialFlags = initialFlags,
                 source = source,
                 serverZone = serverZone,
-                serverUrl = finalServerUrl,
-                flagsServerUrl = flagsServerUrl,
+                serverUrl = serverUrl ?: defaultServerUrl(serverZone),
+                flagsServerUrl = flagsServerUrl ?: defaultFlagsServerUrl(serverZone),
                 fetchTimeoutMillis = fetchTimeoutMillis,
                 retryFetchOnFailure = retryFetchOnFailure,
                 automaticExposureTracking = automaticExposureTracking,
@@ -191,16 +160,29 @@ public data class ExperimentConfig(
                 userProvider = userProvider,
                 exposureTrackingProvider = exposureTrackingProvider,
                 instanceName = instanceName,
-                initialFlags = initialFlags,
+                customRequestHeaders = customRequestHeaders,
                 androidContext = androidContext,
             )
-        }
     }
 
     public companion object {
+        public const val DEFAULT_INSTANCE_NAME: String = "\$default_instance"
+
         /**
          * Creates a new builder for constructing [ExperimentConfig] instances.
          */
         public fun builder(): Builder = Builder()
     }
 }
+
+private fun defaultServerUrl(serverZone: ServerZone): String =
+    when (serverZone) {
+        ServerZone.US -> "https://api.lab.amplitude.com/"
+        ServerZone.EU -> "https://api.lab.eu.amplitude.com/"
+    }
+
+private fun defaultFlagsServerUrl(serverZone: ServerZone): String =
+    when (serverZone) {
+        ServerZone.US -> "https://flag.lab.amplitude.com/"
+        ServerZone.EU -> "https://flag.lab.eu.amplitude.com/"
+    }

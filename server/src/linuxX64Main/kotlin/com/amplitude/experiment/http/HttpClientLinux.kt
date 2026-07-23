@@ -13,6 +13,8 @@ internal actual fun createPlatformHttpClient(): HttpClient {
                 Json {
                     ignoreUnknownKeys = true
                     isLenient = true
+                    coerceInputValues = true
+                    explicitNulls = false
                 },
             )
         }

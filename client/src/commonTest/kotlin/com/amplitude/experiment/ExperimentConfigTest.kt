@@ -12,7 +12,7 @@ class ExperimentConfigTest {
         assertFalse(config.debug)
         assertEquals(Source.LOCAL_STORAGE, config.source)
         assertEquals(ServerZone.US, config.serverZone)
-        assertEquals("https://api.lab.amplitude.com", config.serverUrl)
+        assertEquals("https://api.lab.amplitude.com/", config.serverUrl)
         assertEquals(10_000, config.fetchTimeoutMillis)
         assertTrue(config.retryFetchOnFailure)
         assertTrue(config.automaticExposureTracking)
@@ -34,7 +34,7 @@ class ExperimentConfigTest {
 
         assertTrue(config.debug)
         assertEquals(ServerZone.EU, config.serverZone)
-        assertEquals("https://api.lab.eu.amplitude.com", config.serverUrl)
+        assertEquals("https://api.lab.eu.amplitude.com/", config.serverUrl)
         assertEquals(5000, config.fetchTimeoutMillis)
         assertFalse(config.retryFetchOnFailure)
         assertFalse(config.automaticExposureTracking)

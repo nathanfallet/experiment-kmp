@@ -15,9 +15,9 @@ import kotlinx.serialization.json.JsonElement
 @Serializable
 public data class Variant(
     val value: String? = null,
-    val key: String? = null,
     val payload: JsonElement? = null,
     val expKey: String? = null,
+    val key: String? = null,
     val metadata: Map<String, JsonElement>? = null,
 ) {
     /**
@@ -39,7 +39,8 @@ public data class Variant(
      *
      * @return true if the variant is empty, false otherwise
      */
-    public fun isNullOrEmpty(): Boolean = value == null && key == null
+    public fun isNullOrEmpty(): Boolean =
+        value == null && key == null && payload == null && expKey == null && metadata == null
 
     /**
      * Check if this variant is a default variant.

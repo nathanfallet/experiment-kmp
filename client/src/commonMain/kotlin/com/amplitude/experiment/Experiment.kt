@@ -38,7 +38,7 @@ public object Experiment {
         config: ExperimentConfig,
     ): ExperimentClient =
         mutex.withLock {
-            val instanceKey = "${config.instanceName ?: "\$default_instance"}.$apiKey"
+            val instanceKey = "${config.instanceName}.$apiKey"
 
             instances.getOrPut(instanceKey) {
                 createClient(apiKey, config)

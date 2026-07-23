@@ -137,9 +137,12 @@ Requirements: JDK 17+, Kotlin 2.3, Android SDK (for Android targets), a macOS ho
 
 - ✅ Client (Android / JVM / iOS) and server (JVM / Linux) compile, link and test.
 - ✅ Correct server-side local evaluation (targeting / bucketing / dependencies), covered by tests.
+- ✅ API parity with `experiment-android-client` (flat `com.amplitude.experiment` package, config options,
+  logging via `logLevel`/`loggerProvider`, `customRequestHeaders`). The async API is `suspend` (KMP-idiomatic)
+  rather than Android's JVM-only `Future`.
+- ⏳ `initializeWithAmplitudeAnalytics` — in 1.0.0 it delegates to `initialize`. The full Amplitude Analytics
+  bridge (identity sync + exposure forwarding via the native analytics connector, Android + iOS) lands in 1.0.1.
 - ⏳ Cohort sync (server) — not yet implemented; flags targeting cohorts won't match without it.
-- ⏳ `initializeWithAmplitudeAnalytics` — currently delegates to `initialize`; full Amplitude Analytics
-  identity/exposure integration is pending.
 
 ## License
 

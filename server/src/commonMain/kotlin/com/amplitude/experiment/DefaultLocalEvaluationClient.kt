@@ -1,7 +1,6 @@
 package com.amplitude.experiment
 
-import com.amplitude.experiment.ExperimentUser
-import com.amplitude.experiment.Variant
+import com.amplitude.experiment.evaluation.CycleException
 import com.amplitude.experiment.evaluation.EvaluationEngineImpl
 import com.amplitude.experiment.evaluation.EvaluationFlag
 import com.amplitude.experiment.evaluation.topologicalSort
@@ -18,6 +17,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
 
 /**
  * Default implementation of [LocalEvaluationClient].
@@ -32,45 +32,33 @@ internal class DefaultLocalEvaluationClient(
 ) : LocalEvaluationClient {
     private val httpClient = FlagConfigHttpClient(apiKey, config)
     private val evaluationEngine = EvaluationEngineImpl()
+    private val logger = config.logger()
 
     private val flagConfigsMutex = Mutex()
+
+    @Volatile
     private var flagConfigs: Map<String, EvaluationFlag> = emptyMap()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var pollerJob: Job? = null
 
     override suspend fun start() {
-        if (config.debug) {
-            println("LocalEvaluationClient: Starting client")
-        }
-
-        // Fetch initial flag configurations
+        logger.debug { "LocalEvaluationClient: Starting client" }
         fetchFlagConfigs()
-
-        // Start polling if configured
         if (config.flagConfigPollerIntervalMillis > 0) {
             startPoller()
         }
-
-        if (config.debug) {
-            println("LocalEvaluationClient: Client started")
-        }
+        logger.debug { "LocalEvaluationClient: Client started" }
     }
 
     override fun stop() {
-        if (config.debug) {
-            println("LocalEvaluationClient: Stopping client")
-        }
-
+        logger.debug { "LocalEvaluationClient: Stopping client" }
         pollerJob?.cancel()
         pollerJob = null
         scope.cancel()
         httpClient.close()
         flagConfigs = emptyMap()
-
-        if (config.debug) {
-            println("LocalEvaluationClient: Client stopped")
-        }
+        logger.debug { "LocalEvaluationClient: Client stopped" }
     }
 
     override fun evaluate(
@@ -92,9 +80,7 @@ internal class DefaultLocalEvaluationClient(
     ): Map<String, Variant> {
         val currentFlagConfigs = flagConfigs
         if (currentFlagConfigs.isEmpty()) {
-            if (config.debug) {
-                println("LocalEvaluationClient: No flag configs available")
-            }
+            logger.debug { "LocalEvaluationClient: No flag configs available" }
             return emptyMap()
         }
 
@@ -106,10 +92,11 @@ internal class DefaultLocalEvaluationClient(
             evaluationEngine
                 .evaluate(user.toEvaluationContext(), sortedFlagConfigs)
                 .toVariants()
+        } catch (e: CycleException) {
+            logger.error { "LocalEvaluationClient: Flag dependency cycle detected: ${e.message}" }
+            emptyMap()
         } catch (e: Exception) {
-            if (config.debug) {
-                println("LocalEvaluationClient: Evaluation failed: ${e.message}")
-            }
+            logger.error { "LocalEvaluationClient: Evaluation failed: ${e.message}" }
             emptyMap()
         }
     }
@@ -117,18 +104,12 @@ internal class DefaultLocalEvaluationClient(
     override suspend fun fetchFlagConfigs() {
         try {
             val fetched = httpClient.fetchFlagConfigs()
-
             flagConfigsMutex.withLock {
                 flagConfigs = fetched.associateBy { it.key }
             }
-
-            if (config.debug) {
-                println("LocalEvaluationClient: Fetched ${fetched.size} flag configs")
-            }
+            logger.debug { "LocalEvaluationClient: Fetched ${fetched.size} flag configs" }
         } catch (e: Exception) {
-            if (config.debug) {
-                println("LocalEvaluationClient: Failed to fetch flag configs: ${e.message}")
-            }
+            logger.error { "LocalEvaluationClient: Failed to fetch flag configs: ${e.message}" }
             throw e
         }
     }
@@ -143,9 +124,7 @@ internal class DefaultLocalEvaluationClient(
                     try {
                         fetchFlagConfigs()
                     } catch (e: Exception) {
-                        if (config.debug) {
-                            println("LocalEvaluationClient: Poller failed: ${e.message}")
-                        }
+                        logger.error { "LocalEvaluationClient: Poller failed: ${e.message}" }
                         // Continue polling even if a fetch fails
                     }
                 }

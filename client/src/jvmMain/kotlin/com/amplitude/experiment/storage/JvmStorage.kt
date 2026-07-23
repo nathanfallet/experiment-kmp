@@ -8,7 +8,7 @@ import java.util.prefs.Preferences
  * JVM storage implementation backed by [Preferences] for persistence across
  * application restarts.
  */
-public class JvmStorage(
+internal class JvmStorage(
     name: String = "com.amplitude.experiment",
 ) : Storage {
     private val preferences: Preferences = Preferences.userRoot().node(name)

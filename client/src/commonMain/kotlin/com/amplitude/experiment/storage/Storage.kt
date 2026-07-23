@@ -3,7 +3,7 @@ package com.amplitude.experiment.storage
 /**
  * Platform-agnostic storage interface for persisting variants.
  */
-public interface Storage {
+internal interface Storage {
     /**
      * Get a value from storage.
      * @param key The storage key
@@ -36,7 +36,7 @@ public interface Storage {
 /**
  * In-memory storage implementation for testing.
  */
-public class InMemoryStorage : Storage {
+internal class InMemoryStorage : Storage {
     private val storage = mutableMapOf<String, String>()
 
     override suspend fun get(key: String): String? = storage[key]

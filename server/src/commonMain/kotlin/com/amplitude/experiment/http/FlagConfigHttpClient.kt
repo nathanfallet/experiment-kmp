@@ -2,6 +2,7 @@ package com.amplitude.experiment.http
 
 import com.amplitude.experiment.evaluation.EvaluationFlag
 import com.amplitude.experiment.LocalEvaluationConfig
+import com.amplitude.experiment.logger
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -21,17 +22,16 @@ internal class FlagConfigHttpClient(
     private val config: LocalEvaluationConfig,
 ) {
     private val client = createPlatformHttpClient()
+    private val logger = config.logger()
 
     /**
      * Fetch all flag configurations from the server.
      */
     internal suspend fun fetchFlagConfigs(): List<EvaluationFlag> {
-        if (config.debug) {
-            println("FlagConfigHttpClient: Fetching flag configs from ${config.serverUrl}")
-        }
+        logger.debug { "FlagConfigHttpClient: Fetching flag configs from ${config.serverUrl}" }
 
         val response =
-            client.get("${config.serverUrl}/sdk/v2/flags") {
+            client.get("${config.serverUrl.trimEnd('/')}/sdk/v2/flags") {
                 parameter("v", "0")
                 header("Authorization", "Api-Key $apiKey")
             }
@@ -42,9 +42,7 @@ internal class FlagConfigHttpClient(
 
         val flags = response.body<List<EvaluationFlag>>()
 
-        if (config.debug) {
-            println("FlagConfigHttpClient: Fetched ${flags.size} flag configs")
-        }
+        logger.debug { "FlagConfigHttpClient: Fetched ${flags.size} flag configs" }
 
         return flags
     }
