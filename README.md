@@ -140,9 +140,18 @@ Requirements: JDK 17+, Kotlin 2.3, Android SDK (for Android targets), a macOS ho
 - ✅ API parity with `experiment-android-client` (flat `com.amplitude.experiment` package, config options,
   logging via `logLevel`/`loggerProvider`, `customRequestHeaders`). The async API is `suspend` (KMP-idiomatic)
   rather than Android's JVM-only `Future`.
-- ⏳ `initializeWithAmplitudeAnalytics` — in 1.0.0 it delegates to `initialize`. The full Amplitude Analytics
-  bridge (identity sync + exposure forwarding via the native analytics connector, Android + iOS) lands in 1.0.1.
+- ✅ `initializeWithAmplitudeAnalytics` — full Amplitude Analytics bridge on **Android and iOS** (since 1.0.1):
+  identity sync + exposure forwarding through the shared native analytics connector (the same one the
+  Amplitude Analytics SDK / amplitude-kmp writes to). In 1.0.0 it delegated to `initialize`.
+  On iOS this pulls in the `AnalyticsConnector` CocoaPod — see the note below.
 - ⏳ Cohort sync (server) — not yet implemented; flags targeting cohorts won't match without it.
+
+### iOS & CocoaPods
+
+The iOS analytics bridge integrates the `@objc` `AnalyticsConnector` pod via Kotlin/Native cinterop.
+Consuming the client on iOS therefore requires the `AnalyticsConnector` pod at link time — it already
+comes with `AmplitudeSwift` / `amplitude-kmp`, so if you use Amplitude Analytics on iOS you have it.
+If you use `Experiment.initialize` only (no analytics bridge), the connector code is inert.
 
 ## License
 

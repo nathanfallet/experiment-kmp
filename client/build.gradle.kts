@@ -3,6 +3,7 @@ import com.vanniktech.maven.publish.KotlinMultiplatform
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.cocoapods)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.mavenPublish)
 }
@@ -27,14 +28,24 @@ kotlin {
     }
 
     // iOS targets (evaluation-core now publishes iOS artifacts via the fork)
-    listOf(
-        iosX64(),
-        iosArm64(),
-        iosSimulatorArm64(),
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
+    iosX64()
+    iosArm64()
+    iosSimulatorArm64()
+
+    // The Amplitude Analytics connector (used by initializeWithAmplitudeAnalytics on iOS)
+    // is an @objc CocoaPod; expose it to Kotlin/Native via cinterop.
+    cocoapods {
+        summary = "Amplitude Experiment KMP Client"
+        homepage = "https://github.com/nathanfallet/experiment-kmp"
+        ios.deploymentTarget = libs.versions.iosDeploymentTarget.get()
+
+        framework {
             baseName = "ExperimentKMPClient"
             isStatic = true
+        }
+
+        pod("AnalyticsConnector") {
+            version = "~> 1.3.0"
         }
     }
 
