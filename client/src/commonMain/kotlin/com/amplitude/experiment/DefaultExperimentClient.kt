@@ -15,7 +15,7 @@ internal class DefaultExperimentClient internal constructor(
     private val config: ExperimentConfig,
     private val storage: Storage,
     private val httpClient: ExperimentHttpClient,
-    private val userProvider: ExperimentUserProvider,
+    private var userProvider: ExperimentUserProvider,
     private val exposureTrackingProvider: ExposureTrackingProvider,
 ) : ExperimentClient {
     private val json =
@@ -132,6 +132,17 @@ internal class DefaultExperimentClient internal constructor(
     }
 
     override fun getUser(): ExperimentUser? = user
+
+    @Deprecated("Set the user provider through ExperimentConfig instead.")
+    override fun getUserProvider(): ExperimentUserProvider = userProvider
+
+    @Deprecated("Set the user provider through ExperimentConfig instead.")
+    override fun setUserProvider(provider: ExperimentUserProvider?): ExperimentClient {
+        if (provider != null) {
+            this.userProvider = provider
+        }
+        return this
+    }
 
     override fun setTracksAssignment(tracksAssignment: Boolean): ExperimentClient {
         this.automaticExposureTracking = tracksAssignment

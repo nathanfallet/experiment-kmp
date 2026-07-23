@@ -101,6 +101,20 @@ public interface ExperimentClient {
     public fun getUser(): ExperimentUser?
 
     /**
+     * Get the user provider.
+     */
+    @Deprecated("Set the user provider through ExperimentConfig instead.")
+    public fun getUserProvider(): ExperimentUserProvider?
+
+    /**
+     * Set the user provider.
+     *
+     * @return This client instance for chaining
+     */
+    @Deprecated("Set the user provider through ExperimentConfig instead.")
+    public fun setUserProvider(provider: ExperimentUserProvider?): ExperimentClient
+
+    /**
      * Set whether to track assignment events for variant access.
      *
      * This is equivalent to setting [ExperimentConfig.automaticExposureTracking].

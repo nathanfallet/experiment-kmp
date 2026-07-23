@@ -71,9 +71,17 @@ public data class LocalEvaluationConfig(
         private var cohortSyncTimeoutMillis: Long = config?.cohortSyncTimeoutMillis ?: 10000
         private var cohortSyncMaxConcurrency: Int = config?.cohortSyncMaxConcurrency ?: 5
 
-        public fun debug(debug: Boolean): Builder = apply { this.debug = debug }
+        public fun debug(debug: Boolean): Builder =
+            apply {
+                this.debug = debug
+                if (debug) this.logLevel = LogLevel.DEBUG
+            }
 
-        public fun logLevel(logLevel: LogLevel): Builder = apply { this.logLevel = logLevel }
+        public fun logLevel(logLevel: LogLevel): Builder =
+            apply {
+                this.logLevel = logLevel
+                this.debug = logLevel == LogLevel.DEBUG
+            }
 
         public fun loggerProvider(loggerProvider: LoggerProvider): Builder = apply { this.loggerProvider = loggerProvider }
 

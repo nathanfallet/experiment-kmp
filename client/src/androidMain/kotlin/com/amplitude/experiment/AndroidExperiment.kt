@@ -13,9 +13,7 @@ internal actual fun createStorage(config: ExperimentConfig): Storage {
     return if (context != null) {
         AndroidStorage(context)
     } else {
-        if (config.debug) {
-            println("ExperimentClient: No Android context provided, using in-memory storage")
-        }
+        config.logger().warn { "ExperimentClient: No Android context provided, using in-memory storage" }
         InMemoryStorage()
     }
 }

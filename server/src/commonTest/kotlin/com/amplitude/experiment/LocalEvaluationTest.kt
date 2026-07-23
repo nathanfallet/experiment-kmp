@@ -1,6 +1,7 @@
 package com.amplitude.experiment
 
 import com.amplitude.experiment.ExperimentUser
+import com.amplitude.experiment.evaluation.CycleException
 import com.amplitude.experiment.evaluation.EvaluationAllocation
 import com.amplitude.experiment.evaluation.EvaluationBucket
 import com.amplitude.experiment.evaluation.EvaluationCondition
@@ -17,6 +18,7 @@ import com.amplitude.experiment.util.toVariants
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /**
  * Exercises the real evaluation path: [ExperimentUser.toEvaluationContext] +
@@ -210,5 +212,35 @@ class LocalEvaluationTest {
         assertEquals(JsonPrimitive("some-payload"), variant.payload)
         assertEquals("exp-123", variant.expKey)
         assertEquals(JsonPrimitive("x"), variant.metadata?.get("custom"))
+    }
+
+    @Test
+    fun testToVariantWithNullMetadataHasNoExpKey() {
+        val variant = EvaluationVariant(key = "on", value = "on").toVariant()
+        assertEquals("on", variant.value)
+        assertEquals(null, variant.expKey)
+        assertEquals(null, variant.metadata)
+        assertEquals(null, variant.payload)
+    }
+
+    @Test
+    fun testDependencyCycleThrows() {
+        val a =
+            EvaluationFlag(
+                key = "a",
+                variants = onOffVariants,
+                segments = listOf(EvaluationSegment(variant = "on")),
+                dependencies = setOf("b"),
+            )
+        val b =
+            EvaluationFlag(
+                key = "b",
+                variants = onOffVariants,
+                segments = listOf(EvaluationSegment(variant = "on")),
+                dependencies = setOf("a"),
+            )
+        assertFailsWith<CycleException> {
+            topologicalSort(mapOf("a" to a, "b" to b), setOf("a"))
+        }
     }
 }
