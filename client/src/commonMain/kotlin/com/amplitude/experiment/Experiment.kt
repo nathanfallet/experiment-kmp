@@ -87,7 +87,13 @@ public object Experiment {
 
                 if (config.automaticFetchOnAmplitudeIdentityChange && providers != null) {
                     providers.addIdentityListener {
-                        scope.launch { client.fetch() }
+                        scope.launch {
+                            try {
+                                client.fetch()
+                            } catch (e: Exception) {
+                                // fetch() already retries per config; ignore terminal failures here.
+                            }
+                        }
                     }
                 }
 

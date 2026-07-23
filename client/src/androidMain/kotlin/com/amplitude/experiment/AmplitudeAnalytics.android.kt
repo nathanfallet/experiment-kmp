@@ -55,6 +55,9 @@ internal class ConnectorExposureTrackingProvider(
                         put("flag_key", exposure.flagKey)
                         exposure.variant?.let { put("variant", it) }
                         exposure.experimentKey?.let { put("experiment_key", it) }
+                        exposure.metadata?.let { metadata ->
+                            put("metadata", metadata.mapValues { it.value.toAny() })
+                        }
                     },
             ),
         )

@@ -149,9 +149,14 @@ Requirements: JDK 17+, Kotlin 2.3, Android SDK (for Android targets), a macOS ho
 ### iOS & CocoaPods
 
 The iOS analytics bridge integrates the `@objc` `AnalyticsConnector` pod via Kotlin/Native cinterop.
-Consuming the client on iOS therefore requires the `AnalyticsConnector` pod at link time — it already
-comes with `AmplitudeSwift` / `amplitude-kmp`, so if you use Amplitude Analytics on iOS you have it.
-If you use `Experiment.initialize` only (no analytics bridge), the connector code is inert.
+The published artifact ships Kotlin Multiplatform **klibs** (consumed from another KMP project — no
+XCFramework/SPM/podspec is published), and the iOS klib carries a cinterop dependency on the
+`AnalyticsConnector` pod. So an iOS consumer must provide that pod **at link time** — regardless of
+which code path runs (the connector code is inert at *runtime* if you only call `Experiment.initialize`,
+but it is still a link input). The pod already ships with `AmplitudeSwift` / `amplitude-kmp`, so if you
+use Amplitude Analytics on iOS you already have it.
+
+Building/publishing the iOS targets therefore requires a macOS host with the CocoaPods CLI installed.
 
 ## License
 
