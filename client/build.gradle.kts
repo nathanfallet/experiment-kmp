@@ -62,6 +62,9 @@ kotlin {
             dependencies {
                 implementation(libs.kotlinx.coroutines.android)
                 implementation(libs.ktor.client.cio)
+                // Shared analytics connector singleton used by the Amplitude Analytics SDK,
+                // for initializeWithAmplitudeAnalytics identity sync + exposure forwarding.
+                implementation(libs.amplitude.analytics.connector)
             }
         }
 

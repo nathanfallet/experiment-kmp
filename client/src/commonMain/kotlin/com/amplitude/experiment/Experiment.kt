@@ -2,6 +2,10 @@ package com.amplitude.experiment
 
 import com.amplitude.experiment.http.ExperimentHttpClient
 import com.amplitude.experiment.storage.Storage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -23,6 +27,7 @@ import kotlinx.coroutines.sync.withLock
 public object Experiment {
     private val instances = mutableMapOf<String, ExperimentClient>()
     private val mutex = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
      * Initialize an experiment client with configuration.
@@ -60,12 +65,35 @@ public object Experiment {
     public suspend fun initializeWithAmplitudeAnalytics(
         apiKey: String,
         config: ExperimentConfig,
-    ): ExperimentClient {
-        // For now, this is the same as initialize()
-        // In the future, this would set up Amplitude Analytics integration
-        // with ConnectorUserProvider and ConnectorExposureTrackingProvider
-        return initialize(apiKey, config)
-    }
+    ): ExperimentClient =
+        mutex.withLock {
+            val instanceKey = "${config.instanceName}.$apiKey"
+
+            instances.getOrPut(instanceKey) {
+                val providers = amplitudeAnalyticsProviders(config)
+                val effectiveConfig =
+                    if (providers == null) {
+                        config
+                    } else {
+                        config.toBuilder().apply {
+                            if (config.userProvider == null) userProvider(providers.userProvider)
+                            if (config.exposureTrackingProvider == null) {
+                                exposureTrackingProvider(providers.exposureTrackingProvider)
+                            }
+                        }.build()
+                    }
+
+                val client = createClient(apiKey, effectiveConfig)
+
+                if (config.automaticFetchOnAmplitudeIdentityChange && providers != null) {
+                    providers.addIdentityListener {
+                        scope.launch { client.fetch() }
+                    }
+                }
+
+                client
+            }
+        }
 
     /**
      * Create a new client instance (internal).

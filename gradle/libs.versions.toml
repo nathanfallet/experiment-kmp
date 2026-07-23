@@ -38,6 +38,7 @@ jvmTarget = "11"
 [libraries]
 # Amplitude
 evaluation-core = { module = "me.nathanfallet.amplitude:evaluation-core", version.ref = "evaluationCore" }
+amplitude-analytics-connector = { module = "com.amplitude:analytics-connector", version = "1.0.0" }
 
 # Kotlin
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
