@@ -74,13 +74,13 @@ public data class LocalEvaluationConfig(
         public fun debug(debug: Boolean): Builder =
             apply {
                 this.debug = debug
-                if (debug) this.logLevel = LogLevel.DEBUG
+                this.logLevel = if (debug) LogLevel.DEBUG else LogLevel.ERROR
             }
 
         public fun logLevel(logLevel: LogLevel): Builder =
             apply {
                 this.logLevel = logLevel
-                this.debug = logLevel == LogLevel.DEBUG
+                if (logLevel != LogLevel.DEBUG) this.debug = false
             }
 
         public fun loggerProvider(loggerProvider: LoggerProvider): Builder = apply { this.loggerProvider = loggerProvider }

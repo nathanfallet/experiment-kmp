@@ -9,6 +9,19 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
+import kotlinx.serialization.json.Json
+
+/**
+ * Shared JSON configuration for deserializing flag configs. Single source of
+ * truth used by every platform HTTP client (and tests).
+ */
+internal val flagConfigJson: Json =
+    Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+        explicitNulls = false
+    }
 
 /**
  * HTTP client for fetching flag configurations from Amplitude Experiment.

@@ -3,10 +3,11 @@ package com.amplitude.experiment
 import com.amplitude.experiment.evaluation.EvaluationEngineImpl
 import com.amplitude.experiment.evaluation.EvaluationFlag
 import com.amplitude.experiment.evaluation.topologicalSort
+import com.amplitude.experiment.http.flagConfigJson
 import com.amplitude.experiment.util.toEvaluationContext
 import com.amplitude.experiment.util.toVariants
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,13 +18,7 @@ import kotlin.test.assertEquals
  * path hand-built fixtures skip.
  */
 class FlagDeserializationTest {
-    private val json =
-        Json {
-            ignoreUnknownKeys = true
-            isLenient = true
-            coerceInputValues = true
-            explicitNulls = false
-        }
+    private val json = flagConfigJson
     private val engine = EvaluationEngineImpl()
 
     private fun evaluate(
@@ -57,6 +52,11 @@ class FlagDeserializationTest {
               { "conditions": [[ {"selector":["context","user","user_properties","tags"],"op":"set contains any","values":["premium"]} ]], "variant": "on" },
               { "variant": "off" }
             ]
+          },
+          {
+            "key": "numeric-value-flag",
+            "variants": { "treatment": {"key":"treatment","value":42,"payload":{"discount":10}} },
+            "segments": [ { "variant": "treatment" } ]
           }
         ]
         """.trimIndent()
@@ -77,6 +77,18 @@ class FlagDeserializationTest {
         val older = ExperimentUser(userId = "b", version = "1.0.0")
         assertEquals("on", evaluate(newer, flags)["version-flag"]?.value)
         assertEquals("off", evaluate(older, flags)["version-flag"]?.value)
+    }
+
+    @Test
+    fun testDeserializedNumericVariantValueAndObjectPayload() {
+        // Variant value is a JSON number and payload a JSON object (via AnySerializer).
+        val flags = json.decodeFromString<List<EvaluationFlag>>(flagsJson)
+        val variant = evaluate(ExperimentUser(userId = "u"), flags)["numeric-value-flag"]
+        assertEquals("treatment", variant?.key)
+        // Non-string engine value is stringified in the public Variant.
+        assertEquals("42", variant?.value)
+        // Object payload is preserved as a JSON object.
+        assertEquals(JsonPrimitive(10), (variant?.payload as? JsonObject)?.get("discount"))
     }
 
     @Test

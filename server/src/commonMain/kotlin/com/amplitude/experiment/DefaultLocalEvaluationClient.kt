@@ -1,12 +1,9 @@
 package com.amplitude.experiment
 
-import com.amplitude.experiment.evaluation.CycleException
 import com.amplitude.experiment.evaluation.EvaluationEngineImpl
 import com.amplitude.experiment.evaluation.EvaluationFlag
-import com.amplitude.experiment.evaluation.topologicalSort
 import com.amplitude.experiment.http.FlagConfigHttpClient
-import com.amplitude.experiment.util.toEvaluationContext
-import com.amplitude.experiment.util.toVariants
+import com.amplitude.experiment.util.evaluateFlagConfigs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -77,29 +74,10 @@ internal class DefaultLocalEvaluationClient(
     private fun evaluateFlags(
         user: ExperimentUser,
         flagKeys: Set<String>,
-    ): Map<String, Variant> {
-        val currentFlagConfigs = flagConfigs
-        if (currentFlagConfigs.isEmpty()) {
-            logger.debug { "LocalEvaluationClient: No flag configs available" }
-            return emptyMap()
+    ): Map<String, Variant> =
+        evaluateFlagConfigs(evaluationEngine, flagConfigs, user, flagKeys) { message ->
+            logger.error { "LocalEvaluationClient: $message" }
         }
-
-        return try {
-            val sortedFlagConfigs = topologicalSort(currentFlagConfigs, flagKeys)
-            if (sortedFlagConfigs.isEmpty()) {
-                return emptyMap()
-            }
-            evaluationEngine
-                .evaluate(user.toEvaluationContext(), sortedFlagConfigs)
-                .toVariants()
-        } catch (e: CycleException) {
-            logger.error { "LocalEvaluationClient: Flag dependency cycle detected: ${e.message}" }
-            emptyMap()
-        } catch (e: Exception) {
-            logger.error { "LocalEvaluationClient: Evaluation failed: ${e.message}" }
-            emptyMap()
-        }
-    }
 
     override suspend fun fetchFlagConfigs() {
         try {

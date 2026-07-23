@@ -12,6 +12,7 @@ import com.amplitude.experiment.evaluation.EvaluationOperator
 import com.amplitude.experiment.evaluation.EvaluationSegment
 import com.amplitude.experiment.evaluation.EvaluationVariant
 import com.amplitude.experiment.evaluation.topologicalSort
+import com.amplitude.experiment.util.evaluateFlagConfigs
 import com.amplitude.experiment.util.toEvaluationContext
 import com.amplitude.experiment.util.toVariant
 import com.amplitude.experiment.util.toVariants
@@ -19,6 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 
 /**
  * Exercises the real evaluation path: [ExperimentUser.toEvaluationContext] +
@@ -242,5 +244,34 @@ class LocalEvaluationTest {
         assertFailsWith<CycleException> {
             topologicalSort(mapOf("a" to a, "b" to b), setOf("a"))
         }
+    }
+
+    @Test
+    fun testEvaluateFlagConfigsSwallowsCycle() {
+        // The client's evaluate path must return an empty map (not throw) on a cycle.
+        val a =
+            EvaluationFlag(
+                key = "a",
+                variants = onOffVariants,
+                segments = listOf(EvaluationSegment(variant = "on")),
+                dependencies = setOf("b"),
+            )
+        val b =
+            EvaluationFlag(
+                key = "b",
+                variants = onOffVariants,
+                segments = listOf(EvaluationSegment(variant = "on")),
+                dependencies = setOf("a"),
+            )
+        var errorMessage: String? = null
+        val result =
+            evaluateFlagConfigs(
+                engine,
+                mapOf("a" to a, "b" to b),
+                ExperimentUser(userId = "u"),
+                setOf("a"),
+            ) { errorMessage = it }
+        assertEquals(emptyMap(), result)
+        assertNotNull(errorMessage)
     }
 }
